@@ -2,13 +2,25 @@
 
 Source for douglaswestby.com.
 
-Pushes to `main` deploy to Bluehost (`/home4/zgaxnhmy/public_html/`) through
-`.github/workflows/deploy.yml`, over SSH with rsync. The deploy never deletes
+Pushes to `main` deploy to the web host through
+`.github/workflows/deploy.yml`, over SSH with rsync. The server and folder come
+from secrets, so moving hosts means changing secrets, not code. The deploy never deletes
 anything on the server, because `public_html` also holds other sites
 (`website_*` folders) and cPanel files. Run the workflow manually from the
 Actions tab with "dry run" ticked to preview what would be uploaded.
 
-Secrets used: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_PORT`, `SSH_USER`.
+Secrets used: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_PORT`, `SSH_USER`, and
+`DEPLOY_PATH` (the site's folder on the server). Without `DEPLOY_PATH` it uses
+the old Bluehost folder `/home4/zgaxnhmy/public_html`.
+
+| Host | SSH_HOST | SSH_PORT | SSH_USER | DEPLOY_PATH |
+|---|---|---|---|---|
+| Bluehost (old) | `162.241.24.116` | Bluehost port | `zgaxnhmy` | (not set) |
+| Namecheap | server name or IP from cPanel | `21098` | cPanel username | `/home/<cPanel username>/public_html` |
+
+On Namecheap, SSH is turned on in cPanel under *Exclusive for Namecheap
+Customers > Manage Shell*, and the deploy key's public half is imported and
+authorized under *Security > SSH Access > Manage SSH Keys*.
 
 After uploading, the workflow also runs `deploy/htaccess-cache.sh` on the
 server. It keeps one marked block in `public_html/.htaccess` that tells

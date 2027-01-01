@@ -46,6 +46,15 @@ else
   RewriteCond %{HTTP:CF-Visitor} \Whttp\W\}$ [NC]
   RewriteRule ^(.*)$ https://douglaswestby.com/$1 [R=301,L]
 
+  # http -> https on hosts with no CDN in front (e.g. Namecheap): the server
+  # itself sees plain http and no CDN header is present. Behind the Bluehost
+  # CDN those headers are always set, so this rule never fires there.
+  RewriteCond %{HTTP_HOST} ^douglaswestby\.com$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} ^$
+  RewriteCond %{HTTP:CF-Visitor} ^$
+  RewriteRule ^(.*)$ https://douglaswestby.com/$1 [R=301,L]
+
   # Old WordPress pages -> sections of the new page
   RewriteCond %{HTTP_HOST} ^douglaswestby\.com$ [NC]
   RewriteRule ^about-me/?$ https://douglaswestby.com/#about [R=301,NE,L]
