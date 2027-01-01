@@ -1,6 +1,12 @@
-name: Deploy to Bluehost
+name: Deploy website
 
 # Copies this repo's files into douglaswestby.com's document root.
+#
+# WHERE IT GOES: the server comes from the SSH_HOST, SSH_PORT, SSH_USER and
+# SSH_PRIVATE_KEY secrets, and the folder from the DEPLOY_PATH secret. With no
+# DEPLOY_PATH secret it falls back to the old Bluehost folder, so switching
+# hosts (e.g. to Namecheap: port 21098, /home/<cpanel user>/public_html) only
+# means changing secrets, not this file.
 #
 # SAFETY: public_html also holds other hosted sites (website_* folders) and
 # cPanel files. This workflow deliberately does NOT use rsync --delete, so it
@@ -25,6 +31,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/home4/zgaxnhmy/public_html' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,10 +49,18 @@ jobs:
           fi
 
       - name: Set up SSH
+        env:
+          KEY_PASSPHRASE: ${{ secrets.SSH_KEY_PASSPHRASE }}
         run: |
           mkdir -p ~/.ssh
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          # Namecheap's cPanel only makes keys with a password. If the
+          # SSH_KEY_PASSPHRASE secret is set, take the password off this
+          # runner's copy so ssh can use it unattended.
+          if [ -n "$KEY_PASSPHRASE" ]; then
+            ssh-keygen -p -q -P "$KEY_PASSPHRASE" -N "" -f ~/.ssh/deploy_key
+          fi
           ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
       - name: Rsync to docroot (no deletes)
@@ -71,7 +87,7 @@ jobs:
             --exclude '/cgi-bin' \
             --exclude '/.well-known' \
             --exclude 'error_log' \
-            ./ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home4/zgaxnhmy/public_html/
+            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${DEPLOY_PATH%/}/"
 
       - name: Keep home page and CV fresh (.htaccess cache block)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
@@ -80,7 +96,7 @@ jobs:
           # Adds/refreshes only a marked block in public_html/.htaccess; the rest
           # of the file is untouched and a one-time backup is kept on the server.
           ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            'bash -s -- /home4/zgaxnhmy/public_html' < deploy/htaccess-cache.sh
+            "bash -s -- ${DEPLOY_PATH%/}" < deploy/htaccess-cache.sh
 
       - name: Redirects (www, http and old WordPress pages)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
@@ -89,7 +105,7 @@ jobs:
           # Adds/refreshes only a marked block at the top of public_html/.htaccess.
           # Every rule is limited to douglaswestby.com, so other sites are untouched.
           ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            'bash -s -- /home4/zgaxnhmy/public_html' < deploy/htaccess-redirects.sh
+            "bash -s -- ${DEPLOY_PATH%/}" < deploy/htaccess-redirects.sh
 
       - name: Check the site still loads (undo redirects if not)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
@@ -101,6 +117,6 @@ jobs:
                  'bash -s -- ${{ secrets.SSH_HOST }}' < deploy/check-redirects.sh; then
             echo "::error::Home page stopped loading after the redirect update. Removing the redirect block."
             ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-              'bash -s -- /home4/zgaxnhmy/public_html remove' < deploy/htaccess-redirects.sh
+              "bash -s -- ${DEPLOY_PATH%/} remove" < deploy/htaccess-redirects.sh
             exit 1
           fi
