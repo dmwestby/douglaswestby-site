@@ -10,13 +10,14 @@ anything on the server, because `public_html` also holds other sites
 Actions tab with "dry run" ticked to preview what would be uploaded.
 
 Secrets used: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_PORT`, `SSH_USER`, and
-`DEPLOY_PATH` (the site's folder on the server). Without `DEPLOY_PATH` it uses
+`DEPLOY_PATH` (the site's folder on the server), and `SSH_KEY_PASSPHRASE` if
+the key has a password (Namecheap's cPanel requires one). Without `DEPLOY_PATH` it uses
 the old Bluehost folder `/home4/zgaxnhmy/public_html`.
 
 | Host | SSH_HOST | SSH_PORT | SSH_USER | DEPLOY_PATH |
 |---|---|---|---|---|
 | Bluehost (old) | `162.241.24.116` | Bluehost port | `zgaxnhmy` | (not set) |
-| Namecheap | server name or IP from cPanel | `21098` | cPanel username | `/home/<cPanel username>/public_html` |
+| Namecheap | server name or IP from cPanel | `21098` | cPanel username | the domain's Document Root, e.g. `/home/hamafyub/douglaswestby.com` |
 
 On Namecheap, SSH is turned on in cPanel under *Exclusive for Namecheap
 Customers > Manage Shell*, and the deploy key's public half is imported and

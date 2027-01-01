@@ -49,10 +49,18 @@ jobs:
           fi
 
       - name: Set up SSH
+        env:
+          KEY_PASSPHRASE: ${{ secrets.SSH_KEY_PASSPHRASE }}
         run: |
           mkdir -p ~/.ssh
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          # Namecheap's cPanel only makes keys with a password. If the
+          # SSH_KEY_PASSPHRASE secret is set, take the password off this
+          # runner's copy so ssh can use it unattended.
+          if [ -n "$KEY_PASSPHRASE" ]; then
+            ssh-keygen -p -q -P "$KEY_PASSPHRASE" -N "" -f ~/.ssh/deploy_key
+          fi
           ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
       - name: Rsync to docroot (no deletes)
